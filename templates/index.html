@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#667eea">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DeviceConnect">
+    <meta name="description" content="局域网内多设备文件传输和实时聊天服务">
+    <title>局域网文件互联和聊天</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 1600px;
+            height: 92vh;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* 左侧边栏 - 用户信息和文件管理 */
+        .sidebar {
+            width: 320px;
+            background: #fafafa;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .sidebar-header h2 {
+            font-size: 20px;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .online-users {
+            padding: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .online-users h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .user-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid #e0e0e0;
+            transition: all 0.3s;
+        }
+
+        .user-item:hover {
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+        }
+
+        .user-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4caf50;
+        }
+
+        .file-section {
+            flex: 1;
+            padding: 15px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .file-section h3 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .upload-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .file-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .file-list::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 3px;
+        }
+
+        .file-list::-webkit-scrollbar-thumb:hover {
+            background: #999;
+        }
+
+        /* 桌面端文件项 - 简洁样式 */
+        @media (min-width: 769px) {
+            .file-item {
+                padding: 12px !important;
+                margin-bottom: 10px !important;
+                background: #ffffff !important;
+                border-radius: 8px !important;
+                border: 1px solid #e0e0e0 !important;
+                transition: all 0.3s !important;
+                box-shadow: none !important;
+            }
+
+            .file-item:hover {
+                border-color: #667eea !important;
+                box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15) !important;
+                transform: translateX(2px) !important;
+            }
+        }
+
+        /* 主聊天区域 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f5f5f5;
+        }
+
+        .chat-header {
+            padding: 15px 20px !important;
+            background: white !important;
+            border-bottom: 1px solid #e0e0e0 !important;
+            flex-shrink: 0 !important;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05) !important;
+        }
+
+        .chat-header h2 {
+            font-size: 18px !important;
+            color: #333 !important;
+            font-weight: 600 !important;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .connection-status {
+            font-size: 12px !important;
+            padding: 5px 12px !important;
+            border-radius: 15px !important;
+            margin-left: auto !important;
+        }
+
+        .chat-messages {
+            padding: 20px !important;
+            flex: 1 !important;
+            overflow-y: auto !important;
+            background: #f5f5f5 !important;
+        }
+
+        /* 桌面端消息样式优化 */
+        @media (min-width: 769px) {
+            .message-content {
+                max-width: 60% !important;
+                padding: 12px 16px !important;
+                font-size: 15px !important;
+            }
+
+            .message-header {
+                max-width: 60% !important;
+            }
+        }
+
+        /* 在线用户面板 */
+        #usersPanel {
+            width: 280px;
+            background: #fafafa;
+            border-right: 1px solid #e0e0e0;
+            display: none;
+            flex-direction: column;
+        }
+
+        #usersPanel.mobile-active {
+            display: flex !important;
+        }
+
+        @media (min-width: 769px) {
+            #usersPanel {
+                display: flex !important;
+            }
+        }
+
+        /* 消息容器 */
+        .message {
+            margin-bottom: 15px !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+
+        .message.own {
+            align-items: flex-end !important;
+        }
+
+        .message:not(.own) {
+            align-items: flex-start !important;
+        }
+
+        /* 消息头部（用户名+时间） */
+        .message-header {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            margin-bottom: 5px !important;
+            padding: 0 5px !important;
+            width: 100% !important;
+            max-width: 75% !important;
+        }
+
+        .message.own .message-header {
+            flex-direction: row-reverse !important;
+        }
+
+        .message-user {
+            font-size: 12px !important;
+            color: #999 !important;
+            font-weight: 500 !important;
+        }
+
+        .message-time {
+            font-size: 11px !important;
+            color: #bbb !important;
+            margin-left: 8px !important;
+        }
+
+        .message.own .message-time {
+            margin-left: 0 !important;
+            margin-right: 8px !important;
+        }
+
+        /* 消息气泡 */
+        .message-content {
+            max-width: 75% !important;
+            padding: 10px 14px !important;
+            font-size: 15px !important;
+            line-height: 1.5 !important;
+            border-radius: 8px !important;
+            word-wrap: break-word !important;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
+            position: relative !important;
+        }
+
+        /* 自己的消息 - 绿色气泡 */
+        .message.own .message-content {
+            background: #95ec69 !important;
+            color: #000 !important;
+            border-bottom-right-radius: 2px !important;
+        }
+
+        /* 他人的消息 - 白色气泡 */
+        .message:not(.own) .message-content {
+            background: #ffffff !important;
+            color: #000 !important;
+            border-bottom-left-radius: 2px !important;
+        }
+
+        /* 系统消息 */
+        .system-message {
+            text-align: center !important;
+            color: #999 !important;
+            font-size: 12px !important;
+            margin: 10px 0 !important;
+            padding: 5px !important;
+            background: transparent !important;
+        }
+
+        .typing-indicator {
+            padding: 8px 15px !important;
+            font-size: 12px !important;
+            color: #999 !important;
+            background: #f5f5f5 !important;
+            min-height: 30px !important;
+            border-top: 1px solid #e0e0e0 !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+
+        /* 微信风格输入框 */
+        .chat-input {
+            padding: 10px !important;
+            background: #f7f7f7 !important;
+            border-top: 1px solid #d6d6d6 !important;
+            flex-shrink: 0 !important;
+            display: flex !important;
+            gap: 10px !important;
+            align-items: center !important;
+        }
+
+        .chat-input input {
+            flex: 1 !important;
+            padding: 10px 15px !important;
+            font-size: 15px !important;
+            border: 1px solid #ddd !important;
+            border-radius: 6px !important;
+            background: #fff !important;
+            outline: none !important;
+            transition: border-color 0.3s !important;
+            min-width: 0 !important;
+        }
+
+        .chat-input input:focus {
+            border-color: #07c160 !important;
+        }
+
+        .send-btn {
+            padding: 10px 18px !important;
+            font-size: 15px !important;
+            background: #07c160 !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 6px !important;
+            cursor: pointer !important;
+            font-weight: 600 !important;
+            transition: background 0.3s !important;
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+            min-width: 60px !important;
+        }
+
+        .send-btn:hover {
+            background: #06ad56 !important;
+        }
+
+        .send-btn:active {
+            background: #059a4b !important;
+        }
+
+        /* 上传进度模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h3 {
+            font-size: 18px;
+        }
+
+        .close-btn {
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .close-btn:hover {
+            color: #333;
+        }
+
+        .upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f5f5f5;
+        }
+
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #e3f2fd;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.3s;
+        }
+
+        .upload-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+
+        .upload-item {
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+
+        .upload-item-name {
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .upload-item-status {
+            font-size: 11px;
+            color: #666;
+        }
+
+        /* 响应式设计 - 手机端适配 */
+        @media (max-width: 768px) {
+            /* 重置body */
+            body {
+                height: 100vh;
+                overflow: hidden;
+                margin: 0;
+                padding: 0;
+            }
+
+            /* 容器改为垂直布局，占满全屏 */
+            .container {
+                width: 100vw !important;
+                height: 100vh !important;
+                max-width: 100vw !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+                flex-direction: column !important;
+                overflow: hidden;
+            }
+
+            /* 移动端顶部导航栏 - 固定在顶部 */
+            .mobile-nav {
+                display: flex !important;
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                width: 100% !important;
+                height: 48px !important;
+                background: #667eea !important;
+                color: white !important;
+                padding: 0 !important;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
+                z-index: 1000 !important;
+                flex-direction: row !important;
+            }
+
+            .mobile-nav-item {
+                flex: 1 !important;
+                text-align: center !important;
+                padding: 12px 5px !important;
+                cursor: pointer !important;
+                font-size: 13px !important;
+                transition: background 0.3s !important;
+                border-bottom: 3px solid transparent !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                height: 100% !important;
+            }
+
+            .mobile-nav-item.active {
+                background: rgba(255,255,255,0.2) !important;
+                border-bottom-color: white !important;
+                font-weight: bold !important;
+            }
+
+            .mobile-nav-item:hover {
+                background: rgba(255,255,255,0.1) !important;
+            }
+
+            /* 侧边栏和主内容区 - 都在导航栏下方 */
+            .sidebar, .main-content {
+                width: 100% !important;
+                height: calc(100vh - 48px) !important;
+                border-right: none !important;
+                border-bottom: none !important;
+                display: none !important;
+                position: relative !important;
+                margin-top: 48px !important;
+            }
+
+            .sidebar.mobile-active, .main-content.mobile-active {
+                display: flex !important;
+                flex-direction: column !important;
+            }
+
+            /* 侧边栏内部布局 */
+            .sidebar-header {
+                padding: 10px 15px !important;
+                background: #f5f5f5 !important;
+                border-bottom: 1px solid #ddd !important;
+                flex-shrink: 0 !important;
+            }
+
+            .sidebar-header h2 {
+                font-size: 16px !important;
+                margin-bottom: 5px !important;
+                color: #333 !important;
+            }
+
+            .user-avatar {
+                width: 30px !important;
+                height: 30px !important;
+                font-size: 14px !important;
+            }
+
+            .online-users {
+                padding: 5px !important;
+                flex: 1 !important;
+                overflow-y: auto !important;
+            }
+
+            .online-users h3 {
+                font-size: 12px !important;
+                padding: 0 5px !important;
+                color: #666 !important;
+            }
+
+            .user-item {
+                padding: 8px !important;
+                margin-bottom: 3px !important;
+            }
+
+            .file-section {
+                padding: 10px !important;
+                border-top: 1px solid #ddd !important;
+                flex: 1 !important;  /* 占满剩余空间 */
+                overflow-y: auto !important;
+                min-height: 0 !important;  /* 允许收缩 */
+            }
+
+            .file-section h3 {
+                font-size: 14px !important;
+                color: #333 !important;
+                margin-bottom: 10px !important;
+                font-weight: bold !important;
+            }
+
+            .upload-btn {
+                padding: 12px !important;
+                font-size: 14px !important;
+                margin-bottom: 12px !important;
+                width: 100% !important;
+                border-radius: 8px !important;
+            }
+
+            .file-list {
+                overflow-y: auto !important;
+                max-height: calc(100vh - 250px) !important;  /* 动态高度 */
+            }
+
+            /* 聊天区样式 */
+            .chat-header {
+                padding: 10px 15px !important;
+                background: #f8f9fa !important;
+                border-bottom: 1px solid #ddd !important;
+                flex-shrink: 0 !important;
+            }
+
+            .chat-header h2 {
+                font-size: 16px !important;
+                color: #333 !important;
+            }
+
+            .connection-status {
+                font-size: 10px !important;
+                padding: 3px 8px !important;
+            }
+
+            .chat-messages {
+                padding: 10px !important;
+                flex: 1 !important;
+                overflow-y: auto !important;
+            }
+
+            .message-content {
+                max-width: 85% !important;
+                padding: 8px 12px !important;
+                font-size: 14px !important;
+            }
+
+            .message-user {
+                font-size: 12px !important;
+            }
+
+            .message-time {
+                font-size: 10px !important;
+            }
+
+            .chat-input {
+                padding: 10px !important;
+                background: white !important;
+                border-top: 1px solid #ddd !important;
+                flex-shrink: 0 !important;
+            }
+
+            .chat-input input {
+                padding: 10px 12px !important;
+                font-size: 14px !important;
+            }
+
+            .send-btn {
+                padding: 10px 20px !important;
+                font-size: 14px !important;
+            }
+
+            .typing-indicator {
+                padding: 3px 10px !important;
+                font-size: 11px !important;
+                min-height: 20px !important;
+            }
+
+            .modal-content {
+                width: 95% !important;
+                padding: 20px !important;
+            }
+
+            .upload-area {
+                padding: 20px !important;
+            }
+
+            .file-item {
+                padding: 12px !important;
+                margin-bottom: 10px !important;
+            }
+
+            .file-item button {
+                padding: 8px 12px !important;
+                font-size: 16px !important;
+                min-width: 40px !important;
+                min-height: 40px !important;
+            }
+        }
+
+        /* 桌面端隐藏手机导航 */
+        @media (min-width: 769px) {
+            .mobile-nav {
+                display: none !important;
+            }
+        }
+
+        /* 超小屏幕优化 */
+        @media (max-width: 480px) {
+            .message-content {
+                max-width: 90%;
+                font-size: 13px;
+            }
+
+            .chat-input input {
+                font-size: 13px;
+            }
+
+            .send-btn {
+                padding: 8px 15px;
+                font-size: 13px;
+            }
+
+            .mobile-nav-item {
+                font-size: 12px;
+                padding: 10px 3px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 手机端顶部导航 -->
+    <div class="mobile-nav" id="mobileNav">
+        <div class="mobile-nav-item active" onclick="switchMobileTab('files')">
+            📁 文件
+        </div>
+        <div class="mobile-nav-item" onclick="switchMobileTab('chat')">
+            💬 聊天
+        </div>
+        <div class="mobile-nav-item" onclick="switchMobileTab('users')">
+            👥 用户
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 左侧面板 - 桌面端始终显示，手机端按标签切换 -->
+        <div class="sidebar mobile-active" id="filesPanel">
+            <div class="sidebar-header">
+                <h2>设备互联</h2>
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">我</div>
+                    <div>
+                        <div id="userName">加载中...</div>
+                        <small id="userId"></small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="online-users">
+                <h3>在线用户 (<span id="onlineCount">0</span>)</h3>
+                <div id="usersList"></div>
+            </div>
+
+            <div class="file-section">
+                <h3>文件管理</h3>
+                <button class="upload-btn" onclick="openUploadModal()">📁 上传文件</button>
+                <div class="file-list" id="fileList"></div>
+            </div>
+        </div>
+
+        <!-- 在线用户面板 - 仅手机端使用 -->
+        <div class="sidebar" id="usersPanel">
+            <div class="sidebar-header">
+                <h2>设备互联</h2>
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar2">我</div>
+                    <div>
+                        <div id="userName2">加载中...</div>
+                        <small id="userId2"></small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="online-users">
+                <h3>在线用户 (<span id="onlineCount2">0</span>)</h3>
+                <div id="usersList2"></div>
+            </div>
+        </div>
+
+        <!-- 主聊天区域 -->
+        <div class="main-content mobile-active" id="chatPanel">
+            <div class="chat-header">
+                <h2>
+                    💬 群聊
+                    <span class="connection-status status-disconnected" id="connStatus">未连接</span>
+                </h2>
+            </div>
+
+            <div class="chat-messages" id="chatMessages"></div>
+
+            <div class="typing-indicator" id="typingIndicator"></div>
+
+            <div class="chat-input">
+                <input type="text" id="messageInput" placeholder="输入消息..." onkeypress="handleKeyPress(event)" oninput="handleTyping()">
+                <button class="send-btn" onclick="sendMessage()">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 上传文件模态框 -->
+    <div class="modal" id="uploadModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>上传文件</h3>
+                <span class="close-btn" onclick="closeUploadModal()">&times;</span>
+            </div>
+
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <p>点击或拖拽文件到此处（支持批量上传）</p>
+                <input type="file" id="fileInput" style="display: none;" multiple onchange="handleFileSelect(event)">
+            </div>
+
+            <div class="upload-list" id="uploadList"></div>
+        </div>
+    </div>
+
+    <script>
+        // 用户标识持久化 - 从localStorage加载或生成新的
+        function loadOrCreateUser() {
+            let savedClientId = localStorage.getItem('device_connect_client_id');
+            let savedUserName = localStorage.getItem('device_connect_client_name');
+            
+            if (!savedClientId || !savedUserName) {
+                // 首次访问，生成新的标识
+                savedClientId = Math.random().toString(36).substr(2, 9);
+                savedUserName = '用户_' + Math.random().toString(36).substr(2, 5);
+                
+                // 保存到localStorage
+                localStorage.setItem('device_connect_client_id', savedClientId);
+                localStorage.setItem('device_connect_client_name', savedUserName);
+            }
+            
+            return {
+                clientId: savedClientId,
+                userName: savedUserName
+            };
+        }
+        
+        const { clientId, userName } = loadOrCreateUser();
+        const deviceType = getDeviceType();
+
+        console.log(`用户标识: ${userName} (${clientId})`);
+        console.log('此标识将持久保存，断开重连后保持不变');
+
+        document.getElementById('userName').textContent = userName;
+        document.getElementById('userId').textContent = clientId;
+        document.getElementById('userAvatar').textContent = userName.charAt(0);
+        
+        // 同步用户信息到第二个面板
+        document.getElementById('userName2').textContent = userName;
+        document.getElementById('userId2').textContent = clientId;
+        document.getElementById('userAvatar2').textContent = userName.charAt(0);
+
+        // 检测设备类型
+        function getDeviceType() {
+            const ua = navigator.userAgent;
+            if (/mobile/i.test(ua)) return 'mobile';
+            if (/tablet/i.test(ua)) return 'tablet';
+            return 'desktop';
+        }
+
+        // 连接Socket.IO
+        let socket = io({
+            query: {
+                client_id: clientId,
+                client_name: userName,
+                device_type: deviceType
+            }
+        });
+
+        // 连接状态
+        socket.on('connect', () => {
+            updateConnectionStatus(true);
+            addSystemMessage('已连接到服务器');
+            loadChatHistory();  // 加载聊天历史
+            loadFileList();
+        });
+
+        socket.on('disconnect', () => {
+            updateConnectionStatus(false);
+            addSystemMessage('与服务器断开连接');
+        });
+
+        // 加载聊天历史记录
+        function loadChatHistory() {
+            fetch('/chat/history?limit=100')
+                .then(response => response.json())
+                .then(data => {
+                    const messagesDiv = document.getElementById('chatMessages');
+                    messagesDiv.innerHTML = '';  // 清空现有消息
+                    
+                    // 显示历史消息
+                    data.messages.forEach(msg => {
+                        addMessage(msg, false);  // false表示不滚动到底部
+                    });
+                    
+                    // 滚动到底部
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                })
+                .catch(error => {
+                    console.error('加载聊天历史失败:', error);
+                });
+        }
+
+        // 更新连接状态显示
+        function updateConnectionStatus(connected) {
+            const statusEl = document.getElementById('connStatus');
+            if (connected) {
+                statusEl.textContent = '已连接';
+                statusEl.className = 'connection-status status-connected';
+            } else {
+                statusEl.textContent = '未连接';
+                statusEl.className = 'connection-status status-disconnected';
+            }
+        }
+
+        // 手机端标签页切换
+        function switchMobileTab(tab) {
+            const filesPanel = document.getElementById('filesPanel');
+            const usersPanel = document.getElementById('usersPanel');
+            const chatPanel = document.getElementById('chatPanel');
+            const navItems = document.querySelectorAll('.mobile-nav-item');
+            
+            // 桌面端不切换，保持固定布局
+            if (window.innerWidth > 768) {
+                return;
+            }
+            
+            // 移除所有active类
+            navItems.forEach(item => item.classList.remove('active'));
+            
+            // 隐藏所有面板
+            filesPanel.classList.remove('mobile-active');
+            usersPanel.classList.remove('mobile-active');
+            chatPanel.classList.remove('mobile-active');
+            
+            // 根据标签显示对应面板
+            if (tab === 'files') {
+                filesPanel.classList.add('mobile-active');
+                navItems[0].classList.add('active');
+            } else if (tab === 'chat') {
+                chatPanel.classList.add('mobile-active');
+                navItems[1].classList.add('active');
+            } else if (tab === 'users') {
+                usersPanel.classList.add('mobile-active');
+                navItems[2].classList.add('active');
+            }
+        }
+
+        // 接收新消息
+        socket.on('new_message', (data) => {
+            addMessage(data);
+        });
+
+        // 用户加入
+        socket.on('user_joined', (data) => {
+            addSystemMessage(data.message);
+        });
+
+        // 用户离开
+        socket.on('user_left', (data) => {
+            addSystemMessage(data.message);
+        });
+
+        // 更新在线用户列表
+        socket.on('user_list', (data) => {
+            updateUsersList(data.clients);
+        });
+
+        // 用户上传进度
+        socket.on('upload_progress', (data) => {
+            updateUploadProgress(data.upload_id, data.progress);
+        });
+
+        // 文件上传完成
+        socket.on('file_uploaded', (data) => {
+            addSystemMessage(data.message);
+            loadFileList();
+        });
+
+        // 用户正在输入
+        socket.on('user_typing', (data) => {
+            const indicator = document.getElementById('typingIndicator');
+            if (data.is_typing && data.client_id !== clientId) {
+                indicator.textContent = `${data.client_name} 正在输入...`;
+            } else {
+                indicator.textContent = '';
+            }
+        });
+
+        // 添加消息到聊天区
+        function addMessage(data, scrollToBottom = true) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const isOwn = data.client_id === clientId;
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message' + (isOwn ? ' own' : '');
+            
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'message-header';
+            
+            const userSpan = document.createElement('span');
+            userSpan.className = 'message-user';
+            userSpan.textContent = data.client_name;
+            
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'message-time';
+            timeSpan.textContent = data.timestamp;
+            
+            headerDiv.appendChild(userSpan);
+            headerDiv.appendChild(timeSpan);
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.textContent = data.message;
+            
+            // 自己消息：先头部后内容（右对齐）
+            if (isOwn) {
+                messageDiv.appendChild(headerDiv);
+                messageDiv.appendChild(contentDiv);
+            } else {
+                // 他人消息：先头部后内容（左对齐）
+                messageDiv.appendChild(headerDiv);
+                messageDiv.appendChild(contentDiv);
+            }
+            
+            messagesDiv.appendChild(messageDiv);
+            
+            // 只在需要时滚动到底部（新消息时滚动，加载历史时不滚动）
+            if (scrollToBottom) {
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        }
+
+        // 添加系统消息
+        function addSystemMessage(text) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'system-message';
+            messageDiv.textContent = text;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // 更新在线用户列表
+        function updateUsersList(clients) {
+            // 更新桌面端用户列表
+            const usersList = document.getElementById('usersList');
+            const onlineCount = document.getElementById('onlineCount');
+            
+            onlineCount.textContent = clients.length;
+            usersList.innerHTML = '';
+            
+            clients.forEach(client => {
+                const userDiv = document.createElement('div');
+                userDiv.className = 'user-item';
+                
+                const avatarDiv = document.createElement('div');
+                avatarDiv.className = 'user-avatar';
+                avatarDiv.style.width = '30px';
+                avatarDiv.style.height = '30px';
+                avatarDiv.style.fontSize = '14px';
+                avatarDiv.textContent = client.client_name.charAt(0);
+                
+                const infoDiv = document.createElement('div');
+                infoDiv.style.flex = '1';
+                
+                const nameDiv = document.createElement('div');
+                nameDiv.style.fontWeight = '600';
+                nameDiv.style.fontSize = '13px';
+                nameDiv.textContent = client.client_name;
+                
+                const ipDiv = document.createElement('div');
+                ipDiv.style.fontSize = '11px';
+                ipDiv.style.color = '#666';
+                ipDiv.innerHTML = `📱 ${client.ip_address || 'unknown'}`;
+                
+                infoDiv.appendChild(nameDiv);
+                infoDiv.appendChild(ipDiv);
+                userDiv.appendChild(avatarDiv);
+                userDiv.appendChild(infoDiv);
+                usersList.appendChild(userDiv);
+            });
+            
+            // 同时更新手机端用户列表
+            const usersList2 = document.getElementById('usersList2');
+            const onlineCount2 = document.getElementById('onlineCount2');
+            
+            if (usersList2 && onlineCount2) {
+                onlineCount2.textContent = clients.length;
+                usersList2.innerHTML = '';
+                
+                clients.forEach(client => {
+                    const userDiv = document.createElement('div');
+                    userDiv.className = 'user-item';
+                    
+                    const avatarDiv = document.createElement('div');
+                    avatarDiv.className = 'user-avatar';
+                    avatarDiv.style.width = '30px';
+                    avatarDiv.style.height = '30px';
+                    avatarDiv.style.fontSize = '14px';
+                    avatarDiv.textContent = client.client_name.charAt(0);
+                    
+                    const infoDiv = document.createElement('div');
+                    infoDiv.style.flex = '1';
+                    
+                    const nameDiv = document.createElement('div');
+                    nameDiv.style.fontWeight = '600';
+                    nameDiv.style.fontSize = '13px';
+                    nameDiv.textContent = client.client_name;
+                    
+                    const ipDiv = document.createElement('div');
+                    ipDiv.style.fontSize = '11px';
+                    ipDiv.style.color = '#666';
+                    ipDiv.innerHTML = `📱 ${client.ip_address || 'unknown'}`;
+                    
+                    infoDiv.appendChild(nameDiv);
+                    infoDiv.appendChild(ipDiv);
+                    userDiv.appendChild(avatarDiv);
+                    userDiv.appendChild(infoDiv);
+                    usersList2.appendChild(userDiv);
+                });
+            }
+        }
+
+        function getDeviceIcon(deviceType) {
+            switch(deviceType) {
+                case 'mobile': return '📱';
+                case 'tablet': return '📱';
+                default: return '💻';
+            }
+        }
+
+        // 发送消息
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            socket.emit('chat_message', {
+                client_id: clientId,
+                message: message,
+                type: 'text'
+            });
+            
+            input.value = '';
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        let typingTimeout;
+        function handleTyping() {
+            socket.emit('typing', {
+                client_id: clientId,
+                is_typing: true
+            });
+            
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => {
+                socket.emit('typing', {
+                    client_id: clientId,
+                    is_typing: false
+                });
+            }, 1000);
+        }
+
+        // 文件上传相关
+        function openUploadModal() {
+            document.getElementById('uploadModal').classList.add('active');
+        }
+
+        function closeUploadModal() {
+            document.getElementById('uploadModal').classList.remove('active');
+        }
+
+        function handleFileSelect(event) {
+            const files = event.target.files;
+            if (!files || files.length === 0) return;
+            
+            // 批量上传所有选中的文件
+            Array.from(files).forEach(file => {
+                uploadFile(file);
+            });
+            
+            // 清空input，允许重复选择同一文件
+            event.target.value = '';
+        }
+
+        // 拖拽上传
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                // 批量上传拖拽的文件
+                Array.from(files).forEach(file => {
+                    uploadFile(file);
+                });
+            }
+        });
+
+        async function uploadFile(file) {
+            const uploadId = Date.now().toString();
+            const uploadList = document.getElementById('uploadList');
+            
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'upload-item';
+            itemDiv.id = 'upload-' + uploadId;
+            itemDiv.innerHTML = `
+                <div class="upload-item-name">${file.name}</div>
+                <div class="upload-item-status">准备上传...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-${uploadId}" style="width: 0%"></div>
+                </div>
+            `;
+            uploadList.insertBefore(itemDiv, uploadList.firstChild);
+            
+            return new Promise((resolve, reject) => {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('uploader', userName);
+                
+                const xhr = new XMLHttpRequest();
+                
+                // 监听上传进度
+                xhr.upload.addEventListener('progress', (e) => {
+                    if (e.lengthComputable) {
+                        const percent = Math.round((e.loaded / e.total) * 100);
+                        updateUploadProgress(uploadId, percent);
+                        
+                        // 更新状态文本
+                        const loaded = formatFileSize(e.loaded);
+                        const total = formatFileSize(e.total);
+                        const speed = e.loaded / ((Date.now() - startTime) / 1000);
+                        const speedText = formatFileSize(speed) + '/s';
+                        
+                        itemDiv.querySelector('.upload-item-status').textContent = 
+                            `${percent}% (${loaded}/${total}) - ${speedText}`;
+                    }
+                });
+                
+                // 监听上传完成
+                xhr.addEventListener('load', () => {
+                    if (xhr.status === 201) {
+                        const result = JSON.parse(xhr.responseText);
+                        itemDiv.querySelector('.upload-item-status').textContent = '上传完成 ✓';
+                        itemDiv.querySelector('.progress-fill').style.width = '100%';
+                        // loadFileList() 已移除，由WebSocket事件 file_uploaded 触发刷新
+                        resolve(result);
+                    } else {
+                        itemDiv.querySelector('.upload-item-status').textContent = '上传失败: ' + xhr.statusText;
+                        reject(new Error('Upload failed'));
+                    }
+                });
+                
+                // 监听错误
+                xhr.addEventListener('error', () => {
+                    itemDiv.querySelector('.upload-item-status').textContent = '上传失败: 网络错误';
+                    reject(new Error('Network error'));
+                });
+                
+                // 开始上传
+                const startTime = Date.now();
+                itemDiv.querySelector('.upload-item-status').textContent = '开始上传...';
+                xhr.open('POST', '/upload');
+                xhr.setRequestHeader('X-Client-ID', clientId);
+                xhr.send(formData);
+            });
+        }
+
+        function updateUploadProgress(uploadId, progress) {
+            const progressBar = document.getElementById('progress-' + uploadId);
+            if (progressBar) {
+                progressBar.style.width = progress + '%';
+            }
+        }
+
+        async function loadFileList() {
+            try {
+                const response = await fetch('/files');
+                const data = await response.json();
+                
+                const fileList = document.getElementById('fileList');
+                fileList.innerHTML = '';
+                
+                if (data.files.length === 0) {
+                    fileList.innerHTML = '<div style="padding: 20px; text-align: center; color: #999;">暂无文件</div>';
+                    return;
+                }
+                
+                // 显示所有文件，不只是最近10个
+                data.files.slice().reverse().forEach(file => {
+                    const fileDiv = document.createElement('div');
+                    fileDiv.className = 'file-item';
+                    
+                    const uniqueFilename = file.unique_filename || file.filename;
+                    const fileId = file.id;
+                    
+                    // 检测是否为手机端
+                    const isMobile = window.innerWidth <= 768;
+                    
+                    if (isMobile) {
+                        // 手机端：使用卡片式设计
+                        fileDiv.innerHTML = `
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="font-size: 28px; flex-shrink: 0;">📄</div>
+                                <div style="flex: 1; min-width: 0;">
+                                    <div style="font-weight: 600; margin-bottom: 4px; word-break: break-all; color: #333; font-size: 14px;">${file.filename}</div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                        <span style="font-size: 12px; color: #999;">${formatFileSize(file.size)}</span>
+                                        <div style="display: flex; gap: 6px;">
+                                            <button onclick="event.stopPropagation(); renameFile('${fileId}', '${file.filename.replace(/'/g, "\\'")}')" 
+                                                    style="background: #fff3e0; color: #f57c00; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 16px;"
+                                                    title="重命名">
+                                                ✏️
+                                            </button>
+                                            <button onclick="event.stopPropagation(); deleteFile('${fileId}')" 
+                                                    style="background: #ffebee; color: #e53935; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 16px;"
+                                                    title="删除">
+                                                🗑️
+                                            </button>
+                                            <button onclick="event.stopPropagation(); downloadFile('${uniqueFilename}')" 
+                                                    style="background: #e3f2fd; color: #1976d2; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 16px;"
+                                                    title="下载">
+                                                ⬇️
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="font-size: 11px; color: #bbb; margin-top: 6px; padding-left: 38px;">${file.uploader} · ${file.upload_time}</div>
+                        `;
+                    } else {
+                        // 桌面端：使用图标按钮
+                        fileDiv.innerHTML = `
+                            <div style="font-weight: bold; margin-bottom: 5px; word-break: break-all;">📄 ${file.filename}</div>
+                            <div style="font-size: 11px; color: #999; display: flex; justify-content: space-between; align-items: center;">
+                                <span>${formatFileSize(file.size)}</span>
+                                <div style="display: flex; gap: 8px;">
+                                    <button onclick="event.stopPropagation(); renameFile('${fileId}', '${file.filename.replace(/'/g, "\\'")}')" 
+                                            style="background: #ff9800; color: white; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 14px;"
+                                            title="重命名">
+                                        ✏️
+                                    </button>
+                                    <button onclick="event.stopPropagation(); deleteFile('${fileId}')" 
+                                            style="background: #f44336; color: white; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 14px;"
+                                            title="删除">
+                                        🗑️
+                                    </button>
+                                    <button onclick="event.stopPropagation(); downloadFile('${uniqueFilename}')" 
+                                            style="background: #667eea; color: white; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 14px;"
+                                            title="下载">
+                                        ⬇️
+                                    </button>
+                                </div>
+                            </div>
+                            <div style="font-size: 10px; color: #bbb; margin-top: 3px;">${file.uploader} · ${file.upload_time}</div>
+                        `;
+                    }
+                    fileList.appendChild(fileDiv);
+                });
+            } catch (error) {
+                console.error('加载文件列表失败:', error);
+            }
+        }
+        
+        async function renameFile(fileId, oldName) {
+            const newName = prompt('请输入新文件名:', oldName);
+            if (!newName || newName === oldName) return;
+            
+            try {
+                const response = await fetch('/files/rename', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        id: fileId,
+                        new_name: newName
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('重命名成功！');
+                    loadFileList(); // 刷新列表
+                } else {
+                    alert('重命名失败: ' + result.error);
+                }
+            } catch (error) {
+                alert('重命名失败: ' + error.message);
+            }
+        }
+        
+        async function deleteFile(fileId) {
+            if (!confirm('确定要删除这个文件吗？')) return;
+            
+            try {
+                const response = await fetch('/files/delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        id: fileId
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('删除成功！');
+                    loadFileList(); // 刷新列表
+                } else {
+                    alert('删除失败: ' + result.error);
+                }
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+        }
+
+        function downloadFile(filename) {
+            window.open('/download/' + filename, '_blank');
+        }
+
+        // 注册 Service Worker (PWA 支持)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => {
+                        console.log('Service Worker 注册成功:', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('Service Worker 注册失败:', error);
+                    });
+            });
+        }
+
+        // 监听安装提示
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            
+            // 可以在此显示自定义的安装提示UI
+            console.log('可以安装为应用');
+        });
+
+        // 安装按钮点击事件
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('用户安装了应用');
+                    }
+                    deferredPrompt = null;
+                });
+            }
+        }
+    </script>
+</body>
+</html>

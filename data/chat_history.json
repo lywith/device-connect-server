@@ -1,0 +1,29 @@
+[
+  {
+    "id": "3be0d872-2f71-4f6c-b00c-ce96f4415766",
+    "client_id": "qn6jlfyu8",
+    "client_name": "用户_89b3z",
+    "message": "您好",
+    "type": "text",
+    "timestamp": "2026-05-01 21:18:49",
+    "device_type": "mobile"
+  },
+  {
+    "id": "10d271d8-9392-4a28-a94c-e2d07a2bd9a0",
+    "client_id": "rzfv44ym4",
+    "client_name": "用户_4u0h6",
+    "message": "好",
+    "type": "text",
+    "timestamp": "2026-05-01 21:18:55",
+    "device_type": "desktop"
+  },
+  {
+    "id": "4918fbe2-4d3b-487e-a4af-9bd3bbe73d83",
+    "client_id": "qn6jlfyu8",
+    "client_name": "用户_89b3z",
+    "message": "在干嘛呢",
+    "type": "text",
+    "timestamp": "2026-05-01 21:31:26",
+    "device_type": "mobile"
+  }
+]
